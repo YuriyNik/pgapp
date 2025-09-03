@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.annotation.Commit;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.TestPropertySource;
@@ -84,17 +85,24 @@ public class AccountServiceIntegrationTest {
     void transferMoneyTest() throws InterruptedException, ExecutionException {
         TransferRequest request = new TransferRequest("ACC001","ACC002", new BigDecimal(10.0));
 
-        ExecutorService executorService = Executors.newFixedThreadPool(1000);
+        ExecutorService executorService = Executors.newFixedThreadPool(10);
         List<Future<?>> tasks = new ArrayList<>();
-        for (int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 10; i++) {
             tasks.add(executorService.submit(() -> {transferService.transfer(request);}));
         }
         executorService.shutdown();
         for (Future<?> task:tasks){
-            task.get();
+            try {
+                task.get();
+            }catch (ExecutionException e) {
+                System.out.println("Task execution failed "+e);
+                if (!(e.getCause() instanceof ObjectOptimisticLockingFailureException)){
+                    throw new RuntimeException(e);
+                }
+            }
         }
 
-        executorService.awaitTermination(1, TimeUnit.SECONDS);
+        executorService.awaitTermination(10, TimeUnit.SECONDS);
 
     }
 

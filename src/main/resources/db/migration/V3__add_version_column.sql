@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN version bigint DEFAULT 0;
